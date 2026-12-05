@@ -1,0 +1,23 @@
+LockGo is an app for the moments when you lend your phone to someone. You choose what the other person can see, and LockGo takes care of the rest.
+
+What it does:
+
+• App lock – selected apps open only after verification with your PIN, pattern or fingerprint. Notifications from locked apps are hidden.
+• Hidden notifications – hide notifications from selected apps, or from all apps except your exceptions. Calls, alarms and navigation stay visible. When the session ends, you see how many notifications were hidden.
+• Silence phone – turns on Do Not Disturb during lending and still allows alarms.
+• Timer – the screen locks automatically when the time you set runs out.
+• Profiles – save different setups, like "Lending to a friend" or "Kids mode".
+• Secure gallery – show only the photos and videos you add yourself.
+• Quick controls – start or end a lending session from the Quick Settings tile or the home screen widget.
+
+Privacy first:
+LockGo has no internet permission and sends no data anywhere. Everything stays on your phone.
+
+Permissions you will need to allow:
+During setup, the app asks for usage access, display over other apps, notification access, Do Not Disturb access and device admin (used to lock the screen when the timer ends). Each permission is explained in the app, and nothing is turned on without your approval.
+
+Lending runs only when you start it, and a notification is shown the whole time. You can end it at any moment.
+
+LockGo supports English, Czech and German. It is free software under the GNU General Public License, version 3 or later.
+
+Requires Android 11 or later.

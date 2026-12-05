@@ -1,0 +1,23 @@
+LockGo je aplikace pro chvíle, kdy někomu půjčujete telefon. Vyberete, co smí druhý člověk vidět, a o zbytek se postará LockGo.
+
+Co umí:
+
+• Zámek aplikací – vybrané aplikace se otevřou až po ověření PINem, gestem nebo otiskem prstu. Oznámení zamčených aplikací jsou skrytá.
+• Skrytá oznámení – můžete skrýt oznámení vybraných aplikací, nebo všech kromě výjimek. Hovory, budíky a navigace zůstanou vidět. Po skončení půjčování uvidíte, kolik oznámení se skrylo.
+• Tichý režim – během půjčování zapne Nerušit a nechá budíky zapnuté.
+• Časovač – po uplynutí nastavené doby se obrazovka sama zamkne.
+• Profily – uložte si různá nastavení, například "Půjčuji kamarádovi" nebo "Režim pro děti".
+• Zabezpečená galerie – druhému člověku ukážete jen fotky a videa, které sami přidáte.
+• Rychlé ovládání – půjčování spustíte nebo ukončíte z dlaždice v rychlém nastavení nebo z widgetu na ploše.
+
+Soukromí na prvním místě:
+LockGo nemá oprávnění k internetu a nic nikam neodesílá. Všechna data zůstávají jen ve vašem telefonu.
+
+Potřebná oprávnění:
+Aby aplikace fungovala, v průběhu nastavení vás požádá o přístup k využití aplikací, zobrazení přes jiné aplikace, přístup k oznámením, režim Nerušit a správce zařízení (pro zamknutí obrazovky časovačem). Každé oprávnění je vysvětlené přímo v aplikaci a nic se nezapne bez vašeho svolení.
+
+Půjčování běží jen tehdy, když ho sami spustíte, a po celou dobu je vidět oznámení. Kdykoli ho můžete ukončit.
+
+LockGo podporuje češtinu, angličtinu a němčinu. Je to svobodný software pod licencí GNU GPL v3 nebo novější.
+
+Vyžaduje Android 11 nebo novější.
