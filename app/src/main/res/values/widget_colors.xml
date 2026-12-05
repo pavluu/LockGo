@@ -1,0 +1,6 @@
+<resources>
+    <color name="widget_capsule">#DEDFFF</color>
+    <color name="widget_ink">#292650</color>
+    <color name="launcher_background">#E6DFFD</color>
+    <color name="launcher_foreground">#41208C</color>
+</resources>

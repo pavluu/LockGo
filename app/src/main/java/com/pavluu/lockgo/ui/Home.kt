@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
+package com.pavluu.lockgo.ui
+
+import android.net.Uri
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pavluu.lockgo.R
+import com.pavluu.lockgo.data.LocalState
+import com.pavluu.lockgo.domain.HideMode
+import com.pavluu.lockgo.domain.InstalledApp
+import com.pavluu.lockgo.domain.LendingSession
+import com.pavluu.lockgo.domain.Profile
+import com.pavluu.lockgo.domain.ShieldSettings
+import com.pavluu.lockgo.localizedName
+import com.pavluu.lockgo.shield.Access
+import com.pavluu.lockgo.shield.Needs
+import kotlinx.coroutines.delay
+
+private enum class Page(val title: Int, val label: Int, val icon: Int) {
+    Home(R.string.app_name, R.string.overview, R.drawable.symbol_shield),
+    Apps(R.string.apps, R.string.apps, R.drawable.symbol_apps),
+    Gallery(R.string.secure_gallery, R.string.gallery, R.drawable.symbol_photo_library),
+    Settings(R.string.settings, R.string.settings, R.drawable.symbol_settings),
+}
+
+@Composable
+fun LockGoScreen(
+    vm: MainViewModel,
+    permission: (PermissionStep) -> Unit,
+    pickMedia: () -> Unit,
+    openMedia: (List<Uri>) -> Unit,
+    end: () -> Unit,
+) {
+    val model by vm.state.collectAsStateWithLifecycle()
+    val access by vm.access.collectAsStateWithLifecycle()
+    val session by vm.session.collectAsStateWithLifecycle()
+    val health by vm.protectionStatus.collectAsStateWithLifecycle()
+    val notice by vm.notice.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var guideStart by rememberSaveable { mutableStateOf<Int?>(null) }
+    val snapshot = model
+
+    val view = LocalView.current
+    val noticeHaptics = remember(view, snapshot?.haptics) { Haptics(view, snapshot?.haptics != false) }
+    LaunchedEffect(notice, snapshot) {
+        if (snapshot != null) notice?.let {
+            noticeHaptics.reject()
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(it, withDismissAction = true)
+            vm.consumeNotice()
+        }
+    }
+
+    val guideIndex = guideStart
+    CompositionLocalProvider(LocalHapticsEnabled provides (snapshot?.haptics != false)) {
+        when {
+            snapshot == null -> Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+                val message = notice
+                if (message == null) LoadingIndicator() else Text(message, textAlign = TextAlign.Center)
+            }
+            !snapshot.disclosureAccepted || !snapshot.onboardingDone -> {
+                val start = remember {
+                    if (snapshot.disclosureAccepted) onboardingPages.indexOfFirst { it is FlowPage.Permission } else 0
+                }
+                SetupFlow(onboardingPages, start, access, permission,
+                    acceptPrivacy = vm::acceptDisclosure, finish = vm::finishOnboarding)
+            }
+            guideIndex != null -> SetupFlow(permissionPages, guideIndex, access, permission,
+                acceptPrivacy = {}, finish = { guideStart = null }, close = { guideStart = null })
+            else -> MainScaffold(vm, snapshot, access, session, health, snackbar, permission, pickMedia, openMedia, end,
+                openGuide = { step ->
+                    val index = permissionPages.indexOfFirst { (it as? FlowPage.Permission)?.guide?.step == step }
+                    guideStart = if (index >= 0) index else 0
+                })
+        }
+    }
+}
+
+@Composable
+private fun MainScaffold(
+    vm: MainViewModel, state: LocalState, access: Access, session: LendingSession?, health: String,
+    snackbar: SnackbarHostState, permission: (PermissionStep) -> Unit, pickMedia: () -> Unit,
+    openMedia: (List<Uri>) -> Unit, end: () -> Unit, openGuide: (PermissionStep?) -> Unit,
+) {
+    val apps by vm.apps.collectAsStateWithLifecycle()
+    val haptics = rememberHaptics()
+    var selectedPage by rememberSaveable { mutableStateOf(Page.Home) }
+    var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedMedia by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var tileSize by rememberSaveable { mutableStateOf(TileSize.Medium) }
+    var fabMenu by rememberSaveable { mutableStateOf(false) }
+    var appsTab by rememberSaveable { mutableStateOf(AppTab.Lock) }
+    val dashboard = rememberScrollState()
+    val appList = rememberLazyListState()
+    val gallery = rememberLazyGridState()
+    val settingsList = rememberLazyListState()
+    val page = if (session == null) selectedPage else Page.Home
+    val selecting = page == Page.Gallery && selectedMedia.isNotEmpty()
+
+    val profile = state.settings.profile
+    val missing = access.missing(Needs.of(profile))
+
+    LaunchedEffect(session?.id) {
+        if (session != null) {
+            selectedPage = Page.Home
+            editorOpen = false
+            selectedMedia = emptySet()
+            dashboard.scrollTo(0)
+        }
+    }
+
+    LaunchedEffect(state.gallery) {
+        val present = state.gallery.map { it.uri }.toSet()
+        if (!present.containsAll(selectedMedia)) selectedMedia = selectedMedia.intersect(present)
+    }
+    LaunchedEffect(page) { fabMenu = false }
+    BackHandler(enabled = session == null && selectedPage != Page.Home) { selectedPage = Page.Home }
+    BackHandler(enabled = selecting) { selectedMedia = emptySet() }
+    BackHandler(enabled = fabMenu) { fabMenu = false }
+
+    val background = MaterialTheme.colorScheme.surfaceContainer
+
+    Scaffold(
+        containerColor = background,
+        topBar = { if (page != Page.Home) PageHeader(stringResource(page.title), subtitle(page, state, apps, appsTab)) },
+        bottomBar = {
+            if (session == null) PageNavigation(page, haptics = { haptics.tick() }, select = { selectedPage = it })
+        },
+        floatingActionButtonPosition = if (selecting) FabPosition.Center else FabPosition.End,
+        floatingActionButton = {
+            when {
+                page == Page.Home -> Unit
+                selecting -> SelectionToolbar(
+                    count = selectedMedia.size,
+                    open = { openMedia(state.gallery.filter { it.uri in selectedMedia }.map { Uri.parse(it.uri) }) },
+                    remove = {
+                        state.gallery.filter { it.uri in selectedMedia }.forEach(vm::removeMedia)
+                        selectedMedia = emptySet()
+                    },
+                    cancel = { selectedMedia = emptySet() },
+                )
+                page == Page.Gallery && state.gallery.isNotEmpty() -> GalleryMenu(
+                    expanded = fabMenu, change = { fabMenu = it }, tileSize = tileSize,
+                    add = pickMedia, openAll = { openMedia(state.gallery.map { Uri.parse(it.uri) }) },
+                    resize = { tileSize = tileSize.next() },
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { inner ->
+        CompositionLocalProvider(LocalPagePadding provides inner) {
+            val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            val quick = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+            AnimatedContent(
+                targetState = page, modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter,
+
+                transitionSpec = {
+                    val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (slideInHorizontally(slide) { direction * it / 8 } + fadeIn(effects)) togetherWith
+                        (slideOutHorizontally(slide) { -direction * it / 8 } + fadeOut(quick))
+                },
+                label = "page",
+            ) { target ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    val width = Modifier.widthIn(max = 680.dp).fillMaxSize()
+                    when (target) {
+                        Page.Home -> Dashboard(
+                            width, dashboard, state, apps, session, health, missing,
+                            vm::selectProfile, edit = { editing = it; editorOpen = true },
+                            setSilence = vm::setSilence, setMinutes = vm::setMinutes,
+                            start = vm::start, end = end,
+                            setup = { openGuide(missing.firstOrNull()?.step) },
+                            openApps = { appsTab = it; selectedPage = Page.Apps },
+                        )
+                        Page.Apps -> ApplicationsScreen(width.imePadding(), appList, apps, state.settings,
+                            appsTab, { appsTab = it },
+                            vm::selectProfile, vm::setAllExcept, vm::setLocked, vm::setAllowed,
+                            vm::setHideMode, vm::setNotifHidden, vm::setNotifShown, vm::forgetApps)
+                        Page.Gallery -> GalleryGrid(width, gallery, state.gallery, tileSize, selectedMedia,
+                            { selectedMedia = it }, openMedia, pickMedia)
+                        Page.Settings -> SettingsScreen(width, settingsList, state, access,
+                            { openGuide(it) }, permission, vm)
+                    }
+                }
+            }
+        }
+    }
+
+    if (editorOpen && session == null) {
+        val current = state.settings.profiles.find { it.id == editing }
+        val close = { editorOpen = false }
+        LockGoSheet(if (current == null) stringResource(R.string.new_profile) else stringResource(R.string.rename_profile), close) {
+            ProfileEditor(current, state.settings.profiles.size > 1, close,
+                save = { vm.saveProfile(current, it) }, delete = vm::deleteProfile)
+        }
+    }
+}
+
+@Composable
+private fun PageNavigation(current: Page, haptics: () -> Unit, select: (Page) -> Unit) {
+    ShortNavigationBar {
+        Page.entries.forEach { item ->
+            ShortNavigationBarItem(
+                selected = item == current,
+                onClick = { if (item != current) { haptics(); select(item) } },
+                icon = { Icon(painterResource(item.icon), null) },
+                label = { Text(stringResource(item.label), maxLines = 1) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun subtitle(page: Page, state: LocalState, apps: List<InstalledApp>?, tab: AppTab): String? = when (page) {
+    Page.Apps -> apps?.let { list ->
+        val profile = state.settings.profile
+        if (tab == AppTab.Lock) {
+            stringResource(R.string.locked_apps_count, list.count { profile.locksApp(it.packageName) }, list.size)
+        } else {
+            stringResource(R.string.hidden_apps_count, list.count { profile.locksApp(it.packageName) || profile.hidesFrom(it.packageName) }, list.size)
+        }
+    }
+    Page.Gallery -> stringResource(R.string.gallery_count, state.gallery.size)
+    else -> null
+}
+
+@Composable
+private fun PageHeader(title: String, subtitle: String?) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun Dashboard(
+    modifier: Modifier, scroll: ScrollState, state: LocalState, apps: List<InstalledApp>?, session: LendingSession?,
+    health: String, missing: List<PermissionGuide>, select: (String) -> Unit, edit: (String?) -> Unit,
+    setSilence: (Boolean) -> Unit, setMinutes: (Int) -> Unit, start: () -> Unit, end: () -> Unit,
+    setup: () -> Unit, openApps: (AppTab) -> Unit,
+) {
+    val profile = state.settings.profile
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val running = session != null
+    var wasRunning by remember { mutableStateOf(running) }
+
+    LaunchedEffect(running) {
+        if (running != wasRunning) { haptics.confirm(); wasRunning = running }
+    }
+    var help by rememberSaveable { mutableStateOf(false) }
+    var picker by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
+    val tap = when {
+        session != null -> end
+        !profile.doesSomething -> ({ openApps(AppTab.Lock) })
+        missing.isEmpty() -> start
+        else -> setup
+    }
+    Column(modifier.verticalScroll(scroll).padding(pagePadding(extraBottom = 24.dp, extraTop = 8.dp))) {
+        PowerHero(session, health, missing.size, empty = !profile.doesSomething, onTap = { haptics.press(); tap() })
+        Spacer(Modifier.height(8.dp))
+        if (session != null) {
+            SegmentedGroup {
+                val allowed = session.allowed
+                InfoItem(0, 3, R.drawable.symbol_lock,
+                    if (allowed == null) stringResource(R.string.locked_apps) else stringResource(R.string.locked_except_allowed),
+                    if (allowed == null) appNames(session.packages, apps, stringResource(R.string.no_locked_apps)) else stringResource(R.string.system_apps_exempt), trailing = null)
+                InfoItem(1, 3, R.drawable.symbol_notifications_off, stringResource(R.string.hidden_notifications),
+                    when {
+                        session.hideMode == HideMode.AllExcept ->
+                            if (session.notifShown.isEmpty()) stringResource(R.string.all_notifications_short)
+                            else stringResource(R.string.all_notifications_except, appNames(session.notifShown, apps, ""))
+                        session.hideMode == HideMode.Selected && session.notifHidden.isNotEmpty() -> appNames(session.notifHidden, apps, "")
+                        session.locksApps -> stringResource(R.string.only_locked_app_notifications)
+                        else -> stringResource(R.string.none_hidden)
+                    }, trailing = null)
+                InfoItem(2, 3, R.drawable.symbol_volume_off, stringResource(R.string.phone_sounds),
+                    if (session.silence) stringResource(R.string.silenced_dnd) else stringResource(R.string.unchanged), trailing = null)
+            }
+        } else {
+            if (missing.isNotEmpty() && profile.doesSomething) {
+                val missingTitles = missing.map { stringResource(it.title) }.joinToString(", ")
+                InfoItem(0, 1, R.drawable.symbol_settings, stringResource(R.string.permissions_still_needed),
+                    stringResource(R.string.permissions_missing_list, missingTitles), onClick = setup,
+                    colors = ListItemDefaults.segmentedColors(containerColor = colors.tertiaryContainer))
+                Spacer(Modifier.height(12.dp))
+            }
+            SegmentedGroup {
+                InfoItem(0, 4, R.drawable.symbol_shield, stringResource(R.string.who_is_borrowing), profile.localizedName(LocalContext.current), onClick = { picker = true })
+                InfoItem(1, 4, R.drawable.symbol_lock,
+                    if (profile.allExcept) stringResource(R.string.lock_all_except) else stringResource(R.string.apps_to_lock),
+                    if (profile.allExcept) appNames(profile.allowed, apps, stringResource(R.string.no_app_exceptions))
+                    else appNames(profile.locked, apps, stringResource(R.string.no_apps_selected)),
+                    onClick = { openApps(AppTab.Lock) })
+                InfoItem(2, 4, R.drawable.symbol_notifications_off, stringResource(R.string.hide_notifications),
+                    when (profile.hideMode) {
+                        HideMode.Off -> if (profile.locks) stringResource(R.string.only_locked_app_notifications) else stringResource(R.string.no_notifications_hidden_hint)
+                        HideMode.Selected -> appNames(profile.notifHidden, apps, stringResource(R.string.no_apps_selected))
+                        HideMode.AllExcept -> if (profile.notifShown.isEmpty()) stringResource(R.string.all_notifications) else
+                            stringResource(R.string.all_notifications_except, appNames(profile.notifShown, apps, ""))
+                    },
+                    onClick = { openApps(AppTab.Notifications) })
+                InfoItem(3, 4, R.drawable.symbol_timer, stringResource(R.string.timer_and_sounds),
+                    stringResource(R.string.timer_sounds_summary,
+                        if (profile.minutes > 0) stringResource(R.string.duration_minutes, profile.minutes) else stringResource(R.string.no_time_limit),
+                        if (profile.silence) stringResource(R.string.silenced_lowercase) else stringResource(R.string.unchanged_lowercase)),
+                    onClick = { options = true })
+            }
+            if (!profile.doesSomething) Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                QuietButton(stringResource(R.string.how_it_works_short), { help = true })
+            }
+        }
+    }
+    if (help) HowItWorksSheet { help = false }
+    if (picker) LockGoSheet(stringResource(R.string.who_is_borrowing_phone), { picker = false }) {
+        Profiles(state.settings, { select(it); picker = false }, { picker = false; edit(it) })
+    }
+    if (options) LockGoSheet(stringResource(R.string.timer_and_sounds), { options = false }) {
+        Text(stringResource(R.string.lock_phone_after_time), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleSmallEmphasized,
+            color = colors.primary)
+        ConnectedChoice(
+            options = (listOf(0, 15, 30, 60) + profile.minutes).distinct().sorted(),
+            selected = profile.minutes,
+            label = { if (it == 0) stringResource(R.string.no_time_limit_option) else stringResource(R.string.duration_minutes, it) },
+            select = setMinutes,
+        )
+        Text(
+            if (profile.minutes > 0) stringResource(R.string.timer_enabled_hint, profile.minutes)
+            else stringResource(R.string.timer_disabled_hint),
+            Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+        )
+        SwitchItem(0, 1, stringResource(R.string.silence_phone), profile.silence, setSilence, icon = R.drawable.symbol_volume_off,
+            detail = if (profile.silence) stringResource(R.string.silence_enabled_hint)
+            else stringResource(R.string.silence_disabled_hint))
+        QuietButton(stringResource(R.string.done), { options = false }, Modifier.align(Alignment.End))
+    }
+}
+
+@Composable
+private fun PowerHero(session: LendingSession?, health: String, missing: Int, empty: Boolean, onTap: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val state = when { session != null -> 0; empty -> 3; missing == 0 -> 1; else -> 2 }
+    val needsAttention = state >= 2
+    val container = if (needsAttention) colors.tertiary else colors.primary
+    val content = if (needsAttention) colors.onTertiary else colors.onPrimary
+    val halo by androidx.compose.animation.animateColorAsState(
+        if (needsAttention) colors.tertiaryContainer else colors.primaryContainer,
+        MaterialTheme.motionScheme.slowEffectsSpec(), label = "halo color")
+    val icon = when (state) { 0 -> R.drawable.symbol_lock; 1 -> R.drawable.symbol_lock_open; 3 -> R.drawable.symbol_apps; else -> R.drawable.symbol_settings }
+    val hint = when (state) {
+        0 -> stringResource(R.string.tap_to_end_lending)
+        1 -> stringResource(R.string.tap_to_lend)
+        3 -> stringResource(R.string.tap_to_select_apps)
+        else -> stringResource(R.string.tap_to_finish_setup)
+    }
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val quick = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(240.dp), contentAlignment = Alignment.Center) {
+            MorphBadge(if (state == 0) MaterialShapes.SoftBurst else MaterialShapes.Cookie12Sided, 232.dp, halo, spinning = state == 0) {}
+            val deadline = session?.deadline
+            val total = session?.durationMillis
+            if (deadline != null && total != null) CountdownRing(deadline, total)
+            MorphButton(
+                polygon = if (state == 0) MaterialShapes.Circle else MaterialShapes.Cookie9Sided,
+                size = 152.dp, container = container, content = content, description = hint, onClick = onTap,
+            ) {
+                AnimatedContent(icon, label = "power icon",
+                    transitionSpec = { (scaleIn(spatial, initialScale = 0.4f) + fadeIn(effects)) togetherWith fadeOut(quick) }) {
+                    Icon(painterResource(it), null, Modifier.size(64.dp))
+                }
+            }
+        }
+        AnimatedContent(state, label = "power title",
+            transitionSpec = { (fadeIn(effects) + scaleIn(spatial, initialScale = 0.85f)) togetherWith fadeOut(quick) }) {
+            Text(when (it) { 0 -> stringResource(R.string.phone_on_loan); 1 -> stringResource(R.string.ready_to_lend); 3 -> stringResource(R.string.start_by_selecting_apps); else -> stringResource(R.string.one_step_left) },
+                style = MaterialTheme.typography.headlineLargeEmphasized, textAlign = TextAlign.Center)
+        }
+        val deadline = session?.deadline
+        if (deadline != null) Remaining(deadline)
+        Text(hint, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (session != null) Text(stringResource(R.string.active_profile, session.name), style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (health.isNotBlank()) Text(health, style = MaterialTheme.typography.bodySmall,
+            color = colors.error, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun secondsLeft(deadline: Long): State<Long> = produceState(
+    ((deadline - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0), deadline,
+) {
+    while (true) {
+        value = ((deadline - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0)
+        if (value == 0L) break
+        delay(250)
+    }
+}
+
+@Composable
+private fun CountdownRing(deadline: Long, total: Long) {
+    val seconds by secondsLeft(deadline)
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        (seconds * 1000f / total).coerceIn(0f, 1f), WavyProgressIndicatorDefaults.ProgressAnimationSpec, label = "countdown")
+    CircularWavyProgressIndicator(progress = { progress }, modifier = Modifier.size(200.dp))
+}
+
+@Composable
+private fun Remaining(deadline: Long) {
+    val seconds by secondsLeft(deadline)
+    Text(stringResource(R.string.countdown_time, seconds / 60, seconds % 60), style = MaterialTheme.typography.displaySmallEmphasized,
+        color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun Profiles(settings: ShieldSettings, select: (String) -> Unit, edit: (String?) -> Unit) {
+    val haptics = rememberHaptics()
+    val canAdd = settings.profiles.size < 24
+    val count = settings.profiles.size + if (canAdd) 1 else 0
+    SegmentedGroup {
+        settings.profiles.forEachIndexed { index, item ->
+            val selected = item.id == settings.profile.id
+            val profileName = item.localizedName(LocalContext.current)
+            SegmentedListItem(
+                selected = selected, onClick = { if (!selected) haptics.tick(); select(item.id) },
+                shapes = ListItemDefaults.segmentedShapes(index, count), colors = ListItemDefaults.segmentedColors(),
+                leadingContent = { RadioButton(selected = selected, onClick = null) },
+                supportingContent = { Text(profileSummary(item)) },
+                trailingContent = { SymbolButton(R.drawable.symbol_edit, stringResource(R.string.edit_named_profile, profileName), { edit(item.id) }) },
+            ) { Text(profileName, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (canAdd) InfoItem(count - 1, count, R.drawable.symbol_add, stringResource(R.string.add_profile), onClick = { edit(null) }, trailing = null)
+    }
+}
+
+@Composable
+private fun profileSummary(profile: Profile): String {
+    val parts = listOfNotNull(
+        if (profile.allExcept) stringResource(R.string.profile_locks_with_exceptions)
+        else profile.locked.size.takeIf { it > 0 }?.let { stringResource(R.string.profile_locked_count, it) },
+        when (profile.hideMode) {
+            HideMode.AllExcept -> stringResource(R.string.profile_hides_notifications)
+            HideMode.Selected -> profile.notifHidden.size.takeIf { it > 0 }?.let { stringResource(R.string.profile_hidden_count, it) }
+            HideMode.Off -> null
+        },
+        stringResource(R.string.no_sounds).takeIf { profile.silence },
+        profile.minutes.takeIf { it > 0 }?.let { stringResource(R.string.profile_timer, it) },
+    )
+    return if (parts.isEmpty()) stringResource(R.string.profile_empty) else parts.joinToString(" · ")
+}
+
+@Composable
+private fun appNames(packages: Set<String>, apps: List<InstalledApp>?, none: String): String {
+    if (packages.isEmpty()) return none
+    val names = apps?.filter { it.packageName in packages }?.map { it.name }.orEmpty()
+    if (names.isEmpty()) return pluralStringResource(R.plurals.app_count, packages.size, packages.size)
+    val shown = names.take(3).joinToString(", ")
+    val rest = packages.size - minOf(names.size, 3)
+    return if (rest > 0) pluralStringResource(R.plurals.app_names_more, rest, shown, rest) else shown
+}
