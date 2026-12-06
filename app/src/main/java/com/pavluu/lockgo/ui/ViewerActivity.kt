@@ -7,6 +7,8 @@
 package com.pavluu.lockgo.ui
 
 import android.app.ActivityManager
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -221,38 +223,37 @@ class ViewerActivity : LocalizedActivity() {
 }
 
 @Composable
-private fun Viewer(items: List<ViewerItem>, pinned: Boolean, offerPin: Boolean, message: String, exit: () -> Unit, pin: () -> Unit) {
+private fun Viewer(items: List<ViewerItem>, pinned: Boolean, autoPin: Boolean, message: String, exit: () -> Unit, pin: () -> Unit) {
     val pager = rememberPagerState(pageCount = { items.size })
     val colors = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
     val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
     var zoomed by remember { mutableStateOf(false) }
     LaunchedEffect(pager.currentPage) { zoomed = false }
-    Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
-        HorizontalPager(pager,
-            Modifier.fillMaxSize().background(colors.surfaceContainerLowest),
+    // The "pin while viewing" setting asks Android for pinning right away.
+    LaunchedEffect(autoPin) { if (autoPin && !pinned) pin() }
+    // Controls sit above and below the media, never on top of it.
+    Column(Modifier.fillMaxSize().background(colors.surfaceContainerLowest).windowInsetsPadding(insets)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            FilledTonalIconButton(
+                onClick = { haptics.press(); exit() }, shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.align(Alignment.CenterStart).size(48.dp),
+            ) { Symbol(R.drawable.symbol_close, stringResource(R.string.verify_to_close_gallery)) }
+            Surface(Modifier.align(Alignment.Center), shape = CircleShape, color = colors.surfaceContainerHigh) {
+                Text(stringResource(R.string.gallery_page_number, pager.currentPage + 1, items.size),
+                    Modifier.padding(horizontal = 20.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMediumEmphasized)
+            }
+        }
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), pageSpacing = 12.dp,
             userScrollEnabled = !zoomed, key = { items[it].uri.toString() }) { page ->
             val item = items[page]
             val active = page == pager.settledPage
             if (item.mime.startsWith("video/") && !active) Box(Modifier.fillMaxSize())
             else ZoomableMedia(item, page + 1) { if (page == pager.currentPage) zoomed = it }
         }
-        HorizontalFloatingToolbar(
-            expanded = true,
-            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(insets).padding(top = 8.dp),
-        ) {
-            SymbolButton(R.drawable.symbol_close, stringResource(R.string.verify_to_close_gallery), exit)
-            Text(stringResource(R.string.gallery_page_number, pager.currentPage + 1, items.size),
-                Modifier.align(Alignment.CenterVertically).padding(horizontal = 24.dp),
-                style = MaterialTheme.typography.titleMediumEmphasized)
-            FilledTonalIconButton(onClick = pin, shapes = IconButtonDefaults.shapes(), enabled = !pinned) {
-                Symbol(R.drawable.symbol_push_pin, if (pinned) stringResource(R.string.screen_pinned) else stringResource(R.string.pin_screen))
-            }
-        }
-        if (message.isNotBlank() || offerPin && !pinned) {
-            Snackbar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets).padding(12.dp)) {
-                Text(message.ifBlank { stringResource(R.string.pin_screen_hint) })
-            }
-        }
+        if (message.isNotBlank()) Text(message, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium, color = colors.error, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -291,7 +292,7 @@ private fun ZoomableMedia(item: ViewerItem, number: Int, onZoom: (Boolean) -> Un
         }, contentAlignment = Alignment.Center) {
         val transform = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale,
             translationX = offset.x, translationY = offset.y)
-        if (video) Video(item, Modifier.fillMaxSize().padding(top = 52.dp, bottom = 72.dp), transform)
+        if (video) Video(item, Modifier.fillMaxSize(), transform)
         else if (failed) Text(stringResource(R.string.photo_load_failed))
         else AsyncImage(model = item.uri, contentDescription = stringResource(R.string.photo_number, number),
             modifier = transform, contentScale = ContentScale.Fit, onError = { failed = true })
@@ -300,8 +301,7 @@ private fun ZoomableMedia(item: ViewerItem, number: Int, onZoom: (Boolean) -> Un
                 scale = 1f
                 offset = Offset.Zero
                 reportZoom(false)
-            }, modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                .padding(end = 14.dp, bottom = 72.dp)) { Text(stringResource(R.string.original_size)) }
+            }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) { Text(stringResource(R.string.original_size)) }
         }
     }
 }
@@ -343,44 +343,53 @@ private fun Video(item: ViewerItem, modifier: Modifier, transform: Modifier) {
             delay(300)
         }
     }
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (error) Text(stringResource(R.string.video_playback_failed))
         else {
-            AndroidView(
-                factory = { LayoutInflater.from(it).inflate(R.layout.player, null) as PlayerView },
-                update = {
-                    it.setShutterBackgroundColor(shutterColor)
-                    it.player = player
-                },
-                onRelease = { it.player = null },
-                modifier = Modifier.background(colors.surfaceContainerLowest).then(transform),
-            )
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                AndroidView(
+                    factory = { LayoutInflater.from(it).inflate(R.layout.player, null) as PlayerView },
+                    update = {
+                        it.setShutterBackgroundColor(shutterColor)
+                        it.player = player
+                    },
+                    onRelease = { it.player = null },
+                    modifier = Modifier.background(colors.surfaceContainerLowest).then(transform),
+                )
+            }
             val range = length.coerceAtLeast(1f)
 
             val slider = remember(item.uri, range) { SliderState(value = position.coerceIn(0f, range), trackRange = 0f..range) }
             LaunchedEffect(slider, position) { if (!seeking) slider.value = position.coerceIn(0f, range) }
-            HorizontalFloatingToolbar(
-                expanded = true,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = {
-                    if (playing) player.pause()
-                    else {
-                        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                        player.play()
+            Surface(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerHigh) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledIconButton(shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp), onClick = {
+                        if (playing) player.pause()
+                        else {
+                            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+                            player.play()
+                        }
+                    }) {
+                        Symbol(if (playing) R.drawable.symbol_pause else R.drawable.symbol_play_arrow,
+                            if (playing) stringResource(R.string.pause) else stringResource(R.string.play))
                     }
-                }) {
-                    Symbol(if (playing) R.drawable.symbol_pause else R.drawable.symbol_play_arrow,
-                        if (playing) stringResource(R.string.pause) else stringResource(R.string.play))
+                    Slider(
+                        state = slider,
+                        onValueChange = { slider.value = it; position = it; seeking = true },
+                        onValueChangeFinished = { player.seekTo(slider.value.toLong()); seeking = false },
+                        enabled = length > 0,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(clock(position) + " / " + clock(length), style = MaterialTheme.typography.labelMedium)
                 }
-                Slider(
-                    state = slider,
-                    onValueChange = { slider.value = it; position = it; seeking = true },
-                    onValueChangeFinished = { player.seekTo(slider.value.toLong()); seeking = false },
-                    enabled = length > 0,
-                    modifier = Modifier.width(232.dp).padding(horizontal = 12.dp),
-                )
             }
         }
     }
+}
+
+private fun clock(millis: Float): String {
+    val seconds = millis.toLong() / 1000
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }

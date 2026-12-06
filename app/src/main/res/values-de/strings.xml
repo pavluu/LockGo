@@ -33,6 +33,7 @@
     <string name="collapsed">Eingeklappt</string>
     <string name="complete_permissions_first">Richte zuerst die erforderlichen Berechtigungen in LockGo ein.</string>
     <string name="continue_setup">Weiter</string>
+    <string name="choose_apps">Apps auswählen</string>
     <string name="controls_and_privacy">Bedienung und Datenschutz</string>
     <string name="dark_theme">Dunkel</string>
     <string name="delete_profile">Profil löschen</string>
@@ -41,6 +42,7 @@
     <string name="duration_minutes">%1$d Min.</string>
     <string name="edit_named_profile">Profil „%1$s“ umbenennen oder löschen</string>
     <string name="empty_filter">Diese Auswahl ist noch leer</string>
+    <string name="during_lending">Während des Verleihens</string>
     <string name="end_lending">Verleihen beenden</string>
     <string name="expanded">Ausgeklappt</string>
     <string name="feature_app_locking">die App-Sperre</string>
@@ -267,6 +269,7 @@
     <string name="silence_phone">Smartphone stummschalten (Nicht stören)</string>
     <string name="silenced_dnd">Stumm (Nicht stören)</string>
     <string name="silenced_lowercase">stumm</string>
+    <string name="setup_progress">%1$d von %2$d erledigt</string>
     <string name="skip">Überspringen</string>
     <string name="some_media_unavailable">Einige Medien konnten nicht geöffnet werden.</string>
     <string name="start_by_selecting_apps">Wähle zuerst Apps aus</string>
@@ -330,4 +333,25 @@
     <string name="countdown_time">%1$d:%2$02d</string>
     <string name="gallery_page_number">%1$d / %2$d</string>
     <string name="notification_count_by_app">%1$s: %2$d</string>
+    <string name="about_app">Über die App</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="about_summary">LockGo hilft dir, dein Smartphone zu verleihen, ohne alles darauf preiszugeben.</string>
+    <string name="about_local_title">Bleibt auf deinem Gerät</string>
+    <string name="about_local_detail">Einstellungen und die Liste ausgewählter Medien bleiben auf diesem Gerät.</string>
+    <string name="about_source_title">Open Source</string>
+    <string name="about_source_detail">Für immer kostenlos, lizenziert unter GPL-3.0.</string>
+    <string name="support_title">LockGo unterstützen</string>
+    <string name="support_detail">LockGo ist Open Source und bleibt immer kostenlos. Wenn es dir hilft, kannst du mich freiwillig unterstützen.</string>
+    <string name="support_action">Auf Ko-fi unterstützen</string>
+    <string name="require_popups">Erlaube auf Xiaomi Pop-up-Fenster im Hintergrund.</string>
+    <string name="permission_popups">Xiaomi: Pop-ups im Hintergrund</string>
+    <string name="permission_popups_headline">Damit die Sperre erscheint</string>
+    <string name="permission_popups_why">Ohne diese Berechtigung blockiert Xiaomi die Abfrage von LockGo stillschweigend und gesperrte Apps öffnen sich normal.</string>
+    <string name="permission_popups_does">Erlaubt LockGo, die Abfrage über einer gesperrten App anzuzeigen.</string>
+    <string name="permission_popups_never">LockGo nutzt sie nur für die Abfrage beim Verleihen.</string>
+    <string name="permission_popups_how">Öffne „Weitere Berechtigungen“ und aktiviere „Pop-up-Fenster anzeigen, während die App im Hintergrund läuft“.</string>
+    <string name="permission_popups_tip">Stelle außerdem den Energiesparmodus für LockGo auf „Keine Beschränkungen“.</string>
+    <string name="permission_unverified">Kann nicht automatisch geprüft werden. Tippe und prüfe, ob es aktiviert ist.</string>
+    <string name="xiaomi_autostart">Xiaomi: Autostart und Akku</string>
+    <string name="xiaomi_autostart_detail">Aktiviere Autostart für LockGo und wähle beim Akku „Keine Beschränkungen“.</string>
 </resources>

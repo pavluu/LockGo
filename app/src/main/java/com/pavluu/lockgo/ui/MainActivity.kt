@@ -21,11 +21,12 @@ import com.pavluu.lockgo.LocalizedActivity
 import com.pavluu.lockgo.R
 import com.pavluu.lockgo.shield.LockGoDeviceAdmin
 import com.pavluu.lockgo.shield.ShieldActionActivity
+import com.pavluu.lockgo.shield.Xiaomi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-enum class PermissionStep { Usage, Overlay, Listener, Dnd, Notification, Admin, ScreenLock }
+enum class PermissionStep { Usage, Overlay, Popups, Listener, Dnd, Notification, Admin, ScreenLock }
 
 class MainActivity : LocalizedActivity() {
     private val vm by lazy { ViewModelProvider(this)[MainViewModel::class.java] }
@@ -71,6 +72,7 @@ class MainActivity : LocalizedActivity() {
 
     private fun openPermission(step: PermissionStep) {
         val intent = when (step) {
+            PermissionStep.Popups -> return Xiaomi.openPermissions(this)
             PermissionStep.Usage -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             PermissionStep.Overlay -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             PermissionStep.Listener -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)

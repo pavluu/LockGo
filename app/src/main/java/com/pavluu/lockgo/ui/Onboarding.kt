@@ -6,6 +6,7 @@
 
 package com.pavluu.lockgo.ui
 
+import androidx.compose.animation.scaleOut
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -46,7 +47,7 @@ internal sealed interface FlowPage {
 
 internal val onboardingPages: List<FlowPage> =
     listOf(FlowPage.Welcome, FlowPage.Privacy) +
-        permissionGuides.filter { it.step in setOf(PermissionStep.ScreenLock, PermissionStep.Notification, PermissionStep.Usage, PermissionStep.Overlay) }.map { FlowPage.Permission(it) } + FlowPage.Done
+        permissionGuides.filter { it.step in setOf(PermissionStep.ScreenLock, PermissionStep.Notification, PermissionStep.Usage, PermissionStep.Overlay, PermissionStep.Popups, PermissionStep.Listener) }.map { FlowPage.Permission(it) } + FlowPage.Done
 
 internal val permissionPages: List<FlowPage> =
     permissionGuides.map { FlowPage.Permission(it) } + FlowPage.Done
@@ -121,8 +122,8 @@ internal fun SetupFlow(
             modifier = Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth(),
             transitionSpec = {
                 val direction = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(slide) { it / 3 * direction } + fadeIn(effects)) togetherWith
-                    (slideOutHorizontally(slide) { -it / 3 * direction } + fadeOut(quick))
+                (slideInHorizontally(slide) { it / 3 * direction } + scaleIn(spatial, initialScale = 0.9f) + fadeIn(effects)) togetherWith
+                    (slideOutHorizontally(slide) { -it / 3 * direction } + scaleOut(spatial, targetScale = 0.9f) + fadeOut(quick))
             },
             label = "setup page",
         ) { index ->

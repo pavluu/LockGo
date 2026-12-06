@@ -17,8 +17,15 @@ android {
         applicationId = "com.pavluu.lockgo"
         minSdk = 30
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.3.3"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -38,7 +45,8 @@ dependencies {
     implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
-    implementation("androidx.datastore:datastore-preferences:1.2.0")
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
+    implementation("androidx.graphics:graphics-path:1.1.0")
     implementation("androidx.media3:media3-exoplayer:1.9.0")
     implementation("androidx.media3:media3-ui:1.9.0")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")

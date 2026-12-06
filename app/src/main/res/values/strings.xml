@@ -33,6 +33,7 @@
     <string name="collapsed">Collapsed</string>
     <string name="complete_permissions_first">Set up the required permissions in LockGo first.</string>
     <string name="continue_setup">Continue</string>
+    <string name="choose_apps">Choose apps</string>
     <string name="controls_and_privacy">Controls and privacy</string>
     <string name="dark_theme">Dark</string>
     <string name="delete_profile">Delete profile</string>
@@ -41,6 +42,7 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="edit_named_profile">Rename or delete the %1$s profile</string>
     <string name="empty_filter">Nothing in this selection yet</string>
+    <string name="during_lending">During lending</string>
     <string name="end_lending">End lending session</string>
     <string name="expanded">Expanded</string>
     <string name="feature_app_locking">app locking</string>
@@ -267,6 +269,7 @@
     <string name="silence_phone">Silence phone (Do Not Disturb)</string>
     <string name="silenced_dnd">Silenced (Do Not Disturb)</string>
     <string name="silenced_lowercase">silenced</string>
+    <string name="setup_progress">%1$d of %2$d done</string>
     <string name="skip">Skip</string>
     <string name="some_media_unavailable">Some media couldn’t be opened.</string>
     <string name="start_by_selecting_apps">Start by choosing apps</string>
@@ -333,4 +336,27 @@
     <string name="countdown_time">%1$d:%2$02d</string>
     <string name="gallery_page_number">%1$d / %2$d</string>
     <string name="notification_count_by_app">%1$s: %2$d</string>
+    <string name="about_app">About the app</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="about_summary">LockGo helps you lend your phone without handing over everything on it.</string>
+    <string name="about_local_title">Stays on your phone</string>
+    <string name="about_local_detail">Settings and the selected media list are kept on this device.</string>
+    <string name="about_source_title">Open source</string>
+    <string name="about_source_detail">Free forever, licensed under GPL-3.0.</string>
+    <string name="support_title">Support LockGo</string>
+    <string name="support_detail">LockGo is open source and will always be free. If it helps you, you can support me voluntarily.</string>
+    <string name="support_action">Support me on Ko-fi</string>
+    <!-- Paste the full Ko-fi page address here. -->
+    <string name="kofi_url" translatable="false"></string>
+    <string name="require_popups">On Xiaomi, allow pop-up windows while running in the background.</string>
+    <string name="permission_popups">Xiaomi: background pop-ups</string>
+    <string name="permission_popups_headline">Let the lock screen appear</string>
+    <string name="permission_popups_why">Without this, Xiaomi silently blocks the LockGo verification screen and locked apps open normally.</string>
+    <string name="permission_popups_does">Lets LockGo show verification over a locked app.</string>
+    <string name="permission_popups_never">LockGo uses it only for its verification screen during lending.</string>
+    <string name="permission_popups_how">Open Other permissions and turn on “Display pop-up windows while running in the background”.</string>
+    <string name="permission_popups_tip">Also set Battery saver for LockGo to “No restrictions”.</string>
+    <string name="permission_unverified">Cannot be checked automatically. Tap and verify it is on.</string>
+    <string name="xiaomi_autostart">Xiaomi: Autostart and battery</string>
+    <string name="xiaomi_autostart_detail">Turn on Autostart for LockGo and set its battery saver to “No restrictions”.</string>
 </resources>

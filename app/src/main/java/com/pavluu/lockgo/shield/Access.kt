@@ -36,11 +36,14 @@ data class Access(
     val notification: Boolean,
     val admin: Boolean,
     val auth: Boolean,
+    /** Xiaomi background pop-ups; null when it cannot be read. */
+    val popups: Boolean? = true,
 ) {
     fun problem(context: Context, needs: Needs): String? = when {
         !auth -> context.localizedText(R.string.require_screen_lock)
         !notification -> context.localizedText(R.string.require_notifications)
         needs.locking && (!usage || !overlay) -> context.localizedText(R.string.require_app_access)
+        needs.locking && popups == false -> context.localizedText(R.string.require_popups)
         needs.hiding && !listener -> context.localizedText(R.string.require_notification_access)
         needs.silence && !dnd -> context.localizedText(R.string.require_dnd)
         needs.timer && !admin -> context.localizedText(R.string.require_timer_access)
@@ -68,6 +71,7 @@ data class Access(
                         == PackageManager.PERMISSION_GRANTED),
                 admin = admin.isAdminActive(ComponentName(context, LockGoDeviceAdmin::class.java)),
                 auth = BiometricAuthManager.available(context),
+                popups = Xiaomi.popupsAllowed(context),
             )
         }
     }

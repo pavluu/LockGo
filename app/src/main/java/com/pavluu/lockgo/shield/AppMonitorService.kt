@@ -85,6 +85,7 @@ class AppMonitorService : Service() {
                 access = Access.read(this)
                 health = when {
                     session.locksApps && (!access.usage || !access.overlay) -> localizedText(R.string.app_lock_limited)
+                    session.locksApps && access.popups == false -> localizedText(R.string.require_popups)
                     !access.auth -> localizedText(R.string.authentication_unavailable)
                     session.needsListener && (!access.listener || !runtime.listenerConnected) ->
                         localizedText(R.string.listener_disconnected)

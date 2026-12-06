@@ -6,6 +6,7 @@
 
 package com.pavluu.lockgo.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.pavluu.lockgo.R
 import com.pavluu.lockgo.shield.Access
 import com.pavluu.lockgo.shield.Needs
+import com.pavluu.lockgo.shield.Xiaomi
 
 internal data class PermissionGuide(
     val step: PermissionStep,
@@ -43,7 +45,7 @@ internal data class PermissionGuide(
     val tip: Int? = null,
 )
 
-internal val permissionGuides: List<PermissionGuide> = listOf(
+internal val permissionGuides: List<PermissionGuide> = listOfNotNull(
     PermissionGuide(
         step = PermissionStep.ScreenLock, icon = R.drawable.symbol_lock,
         title = R.string.permission_screen_lock,
@@ -87,6 +89,18 @@ internal val permissionGuides: List<PermissionGuide> = listOf(
         usedFor = R.string.feature_app_locking,
     ),
     PermissionGuide(
+        step = PermissionStep.Popups, icon = R.drawable.symbol_apps,
+        title = R.string.permission_popups,
+        headline = R.string.permission_popups_headline,
+        why = R.string.permission_popups_why,
+        does = R.string.permission_popups_does,
+        never = R.string.permission_popups_never,
+        howTo = R.string.permission_popups_how,
+        action = R.string.open_settings,
+        usedFor = R.string.feature_app_locking,
+        tip = R.string.permission_popups_tip,
+    ).takeIf { Xiaomi.present },
+    PermissionGuide(
         step = PermissionStep.Listener, icon = R.drawable.symbol_notifications_off,
         title = R.string.permission_listener,
         headline = R.string.permission_listener_headline,
@@ -127,6 +141,7 @@ internal fun Access.granted(step: PermissionStep): Boolean = when (step) {
     PermissionStep.Notification -> notification
     PermissionStep.Usage -> usage
     PermissionStep.Overlay -> overlay
+    PermissionStep.Popups -> popups != false
     PermissionStep.Listener -> listener
     PermissionStep.Dnd -> dnd
     PermissionStep.Admin -> admin
@@ -135,12 +150,60 @@ internal fun Access.granted(step: PermissionStep): Boolean = when (step) {
 internal fun Access.missing(needs: Needs): List<PermissionGuide> = permissionGuides.filter {
     val needed = when (it.step) {
         PermissionStep.ScreenLock, PermissionStep.Notification -> true
-        PermissionStep.Usage, PermissionStep.Overlay -> needs.locking
+        PermissionStep.Usage, PermissionStep.Overlay, PermissionStep.Popups -> needs.locking
         PermissionStep.Listener -> needs.hiding
         PermissionStep.Dnd -> needs.silence
         PermissionStep.Admin -> needs.timer
     }
     needed && !granted(it.step)
+}
+
+/** How many permissions the given needs ask for, granted or not. */
+internal fun requiredCount(needs: Needs): Int = Access(
+    usage = false, overlay = false, listener = false, dnd = false, notification = false, admin = false, auth = false,
+    popups = false,
+).missing(needs).size
+
+/** Hero card for unfinished setup: shape badge, wavy progress and, optionally, one prominent action. */
+@Composable
+internal fun SetupCard(
+    title: String, detail: String, done: Int, total: Int, onClick: () -> Unit,
+    modifier: Modifier = Modifier, action: String? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = rememberHaptics()
+    val progress by animateFloatAsState(
+        if (total > 0) done.toFloat() / total else 0f, WavyProgressIndicatorDefaults.ProgressAnimationSpec, label = "setup card progress")
+    val click = { haptics.press(); onClick() }
+    Surface(
+        onClick = click, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = MaterialTheme.shapes.extraLargeIncreased, color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer,
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Surface(Modifier.size(64.dp), shape = MaterialShapes.Cookie9Sided.toShape(), color = colors.tertiary, contentColor = colors.onTertiary) {
+                    Box(contentAlignment = Alignment.Center) { Symbol(R.drawable.symbol_shield) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleLargeEmphasized)
+                    Text(stringResource(R.string.setup_progress, done, total), style = MaterialTheme.typography.labelLargeEmphasized)
+                }
+            }
+            LinearWavyProgressIndicator(
+                progress = { progress }, modifier = Modifier.fillMaxWidth(),
+                color = colors.tertiary, trackColor = colors.onTertiaryContainer.copy(alpha = 0.16f),
+            )
+            Text(detail, style = MaterialTheme.typography.bodyMedium)
+            if (action != null) {
+                val height = ButtonDefaults.MediumContainerHeight
+                Button(
+                    onClick = click, shapes = ButtonDefaults.shapesFor(height),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = height),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.tertiary, contentColor = colors.onTertiary),
+                ) { Text(action, style = ButtonDefaults.textStyleFor(height)) }
+            }
+        }
+    }
 }
 
 @Composable

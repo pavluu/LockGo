@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 @file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
     androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
 
 package com.pavluu.lockgo.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -35,7 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private object IconCache {
-    private val cache = android.util.LruCache<String, ImageBitmap>(96)
+    private val cache = android.util.LruCache<String, ImageBitmap>(256)
     fun get(key: String): ImageBitmap? = cache.get(key)
     fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
 }
@@ -84,54 +97,83 @@ internal fun ApplicationsScreen(
     val listVisible = locking || hideMode != HideMode.Off
     var help by rememberSaveable { mutableStateOf(false) }
 
+    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val appear = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val vanish = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val enter = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val reveal = remember { Animatable(1f) }
+    var shownTab by remember { mutableStateOf(tab) }
+    LaunchedEffect(tab) {
+        if (tab != shownTab) {
+            shownTab = tab
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, enter)
+        }
+    }
+    val revealed = Modifier.graphicsLayer {
+        alpha = reveal.value.coerceIn(0f, 1f)
+        translationY = (1f - reveal.value) * 48.dp.toPx()
+    }
+
+    val sections = remember(matching) { matching.groupBy { letterOf(it.name) } }
+
     LazyColumn(modifier, state = scroll, contentPadding = pagePadding(),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        item("profile") {
-            Column {
-                SectionLabel(stringResource(R.string.profile))
-                val profileColors = toggleButtonColors(colors.secondary, colors.onSecondary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(settings.profiles, key = { it.id }) { item ->
-                        val selected = item.id == profile.id
-                        ToggleButton(
-                            checked = selected, onCheckedChange = { if (!selected) { haptics.tick(); select(item.id) } },
-                            modifier = Modifier.semantics { role = Role.RadioButton }, colors = profileColors,
-                        ) { Text(item.localizedName(LocalContext.current), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
-                }
-            }
-        }
-        item("tab") {
-            ConnectedChoice(AppTab.entries, tab, modifier = Modifier.padding(top = 12.dp),
+        item("tabs") {
+            ConnectedChoice(AppTab.entries, tab,
                 label = { if (it == AppTab.Lock) stringResource(R.string.app_lock) else stringResource(R.string.hide_notifications) },
-                select = { filter = AppFilter.All; setTab(it) })
+                select = { filter = AppFilter.All; setTab(it) }, modifier = Modifier.padding(bottom = 10.dp),
+                height = ButtonDefaults.MediumContainerHeight,
+                icon = { if (it == AppTab.Lock) R.drawable.symbol_lock else R.drawable.symbol_notifications_off })
         }
-        item("mode") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                if (locking) {
-                    ConnectedChoice(listOf(false, true), inverted,
-                        label = { if (it) stringResource(R.string.all_except_selected) else stringResource(R.string.selected_only) }, select = setAllExcept)
-                } else {
-                    ConnectedChoice(HideMode.entries, hideMode, select = setHideMode, label = {
-                        when (it) {
-                            HideMode.Off -> stringResource(R.string.none)
-                            HideMode.Selected -> stringResource(R.string.selected)
-                            HideMode.AllExcept -> stringResource(R.string.all_except)
+        item("controls") {
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceBright) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val profileColors = toggleButtonColors(colors.secondary, colors.onSecondary)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(settings.profiles, key = { it.id }) { item ->
+                            val selected = item.id == profile.id
+                            ToggleButton(
+                                checked = selected, onCheckedChange = { if (!selected) { haptics.tick(); select(item.id) } },
+                                modifier = Modifier.semantics { role = Role.RadioButton }, colors = profileColors,
+                            ) { Text(item.localizedName(LocalContext.current), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
-                    })
-                }
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            locking && inverted -> stringResource(R.string.lock_all_hint)
-                            locking -> stringResource(R.string.lock_selected_hint)
-                            hideMode == HideMode.Off -> stringResource(R.string.hide_off_hint)
-                            hideMode == HideMode.Selected -> stringResource(R.string.hide_selected_hint)
-                            else -> stringResource(R.string.hide_all_hint)
+                    }
+                    AnimatedContent(
+                        targetState = locking,
+                        transitionSpec = {
+                            val side = if (targetState) -1 else 1
+                            (slideInHorizontally(slide) { side * it / 3 } + fadeIn(appear)) togetherWith
+                                (slideOutHorizontally(slide) { -side * it / 3 } + fadeOut(vanish))
                         },
-                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    )
-                    QuietButton(stringResource(R.string.more), { help = true })
+                        label = "mode choice",
+                    ) { lockMode ->
+                        if (lockMode) {
+                            ConnectedChoice(listOf(false, true), inverted,
+                                label = { if (it) stringResource(R.string.all_except_selected) else stringResource(R.string.selected_only) }, select = setAllExcept)
+                        } else {
+                            ConnectedChoice(HideMode.entries, hideMode, select = setHideMode, label = {
+                                when (it) {
+                                    HideMode.Off -> stringResource(R.string.none)
+                                    HideMode.Selected -> stringResource(R.string.selected)
+                                    HideMode.AllExcept -> stringResource(R.string.all_except)
+                                }
+                            })
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            when {
+                                locking && inverted -> stringResource(R.string.lock_all_hint)
+                                locking -> stringResource(R.string.lock_selected_hint)
+                                hideMode == HideMode.Off -> stringResource(R.string.hide_off_hint)
+                                hideMode == HideMode.Selected -> stringResource(R.string.hide_selected_hint)
+                                else -> stringResource(R.string.hide_all_hint)
+                            },
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                        )
+                        QuietButton(stringResource(R.string.more), { help = true })
+                    }
                 }
             }
         }
@@ -139,31 +181,44 @@ internal fun ApplicationsScreen(
             InfoItem(0, 1, R.drawable.symbol_notifications_off, stringResource(R.string.notification_hiding_off),
                 stringResource(R.string.notification_mode_hint), trailing = null)
         }
-        if (listVisible) item("search") {
-            SearchBar(
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        query = search, onQueryChange = { search = it }, onSearch = {},
-                        expanded = false, onExpandedChange = {},
-                        placeholder = { Text(stringResource(R.string.search_apps)) },
-                        leadingIcon = { Symbol(R.drawable.symbol_search) },
-                        trailingIcon = if (search.isNotEmpty()) ({
-                            SymbolButton(R.drawable.symbol_close, stringResource(R.string.clear_search), { search = "" })
-                        }) else null,
-                    )
-                },
-                expanded = false, onExpandedChange = {}, windowInsets = WindowInsets(0, 0, 0, 0),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {}
+        if (listVisible) stickyHeader("search") {
+            Box(Modifier.fillMaxWidth().background(colors.surfaceContainer).padding(vertical = 4.dp)) {
+                SearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            query = search, onQueryChange = { search = it }, onSearch = {},
+                            expanded = false, onExpandedChange = {},
+                            placeholder = { Text(stringResource(R.string.search_apps)) },
+                            leadingIcon = { Symbol(R.drawable.symbol_search) },
+                            trailingIcon = if (search.isNotEmpty()) ({
+                                SymbolButton(R.drawable.symbol_close, stringResource(R.string.clear_search), { search = "" })
+                            }) else null,
+                        )
+                    },
+                    expanded = false, onExpandedChange = {}, windowInsets = WindowInsets(0, 0, 0, 0),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {}
+            }
         }
         if (listVisible) item("filter") {
-            ConnectedChoice(AppFilter.entries, filter, label = {
-                when (it) {
-                    AppFilter.All -> stringResource(R.string.all)
-                    AppFilter.On -> if (locking) stringResource(R.string.locked_filter) else stringResource(R.string.hidden_filter)
-                    AppFilter.Off -> if (locking) stringResource(R.string.unlocked_filter) else stringResource(R.string.visible_filter)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppFilter.entries.forEach { option ->
+                    val selected = option == filter
+                    FilterChip(
+                        selected = selected, onClick = { if (!selected) { haptics.tick(); filter = option } },
+                        leadingIcon = if (selected) ({
+                            Icon(painterResource(R.drawable.symbol_check), null, Modifier.size(FilterChipDefaults.IconSize))
+                        }) else null,
+                        label = {
+                            Text(when (option) {
+                                AppFilter.All -> stringResource(R.string.all)
+                                AppFilter.On -> if (locking) stringResource(R.string.locked_filter) else stringResource(R.string.hidden_filter)
+                                AppFilter.Off -> if (locking) stringResource(R.string.unlocked_filter) else stringResource(R.string.visible_filter)
+                            })
+                        },
+                    )
                 }
-            }, select = { filter = it }, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+            }
         }
         if (listVisible && apps == null) item("loading") {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -179,14 +234,14 @@ internal fun ApplicationsScreen(
             }
         }
 
-        if (listVisible) matching.groupBy { letterOf(it.name) }.forEach { (letter, group) ->
-            item("letter-$letter") { SectionLabel(letter, Modifier.animateItem()) }
+        if (listVisible) sections.forEach { (letter, group) ->
+            item("letter-$letter") { SectionLabel(letter, Modifier.animateItem().then(revealed)) }
             itemsIndexed(group, key = { _, app -> app.packageName }, contentType = { _, _ -> "app" }) { index, app ->
                 val name = app.packageName
                 if (locking) {
                     AppRow(
                         app, index, group.size, profile.locksApp(name), enabled = true,
-                        detail = if (profile.locksApp(name)) stringResource(R.string.locked_app_status) else null, modifier = Modifier.animateItem(),
+                        detail = if (profile.locksApp(name)) stringResource(R.string.locked_app_status) else null, modifier = Modifier.animateItem().then(revealed),
 
                         setOn = { on -> if (inverted) setAllowed(name, !on) else setLocked(name, on) },
                     )
@@ -200,7 +255,7 @@ internal fun ApplicationsScreen(
                             hidden -> stringResource(R.string.hidden_filter)
                             else -> null
                         },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem().then(revealed),
 
                         setOn = { on -> if (hideMode == HideMode.AllExcept) setNotifShown(name, !on) else setNotifHidden(name, on) },
                     )
@@ -219,7 +274,7 @@ internal fun ApplicationsScreen(
             stringResource(if (locking) R.string.app_lock_help else R.string.hide_notifications_help),
             Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant,
         )
-        QuietButton(stringResource(R.string.acknowledge), { help = false }, Modifier.align(Alignment.End))
+        ActionButton(stringResource(R.string.acknowledge), { help = false })
     }
 }
 

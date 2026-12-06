@@ -33,6 +33,7 @@
     <string name="collapsed">Sbaleno</string>
     <string name="complete_permissions_first">Dokončete nejprve nastavení oprávnění v LockGo.</string>
     <string name="continue_setup">Pokračovat</string>
+    <string name="choose_apps">Vybrat aplikace</string>
     <string name="controls_and_privacy">Ovládání a soukromí</string>
     <string name="dark_theme">Tmavý</string>
     <string name="delete_profile">Odstranit profil</string>
@@ -41,6 +42,7 @@
     <string name="duration_minutes">%1$d min</string>
     <string name="edit_named_profile">Přejmenovat nebo smazat profil %1$s</string>
     <string name="empty_filter">V tomto výběru zatím nic není</string>
+    <string name="during_lending">Během půjčení</string>
     <string name="end_lending">Ukončit půjčení telefonu</string>
     <string name="expanded">Rozbaleno</string>
     <string name="feature_app_locking">zamykání aplikací</string>
@@ -267,6 +269,7 @@
     <string name="silence_phone">Ztišit celý telefon (Nerušit)</string>
     <string name="silenced_dnd">Ztišené (Nerušit)</string>
     <string name="silenced_lowercase">ztišené</string>
+    <string name="setup_progress">Hotovo %1$d z %2$d</string>
     <string name="skip">Přeskočit</string>
     <string name="some_media_unavailable">Některá média se nepodařilo otevřít.</string>
     <string name="start_by_selecting_apps">Začněte výběrem aplikací</string>
@@ -334,4 +337,25 @@
     <string name="countdown_time">%1$d:%2$02d</string>
     <string name="gallery_page_number">%1$d / %2$d</string>
     <string name="notification_count_by_app">%1$s: %2$d</string>
+    <string name="about_app">O aplikaci</string>
+    <string name="app_version">Verze %1$s</string>
+    <string name="about_summary">LockGo pomáhá půjčit telefon, aniž byste dali k dispozici všechno, co v něm je.</string>
+    <string name="about_local_title">Zůstává v telefonu</string>
+    <string name="about_local_detail">Nastavení i seznam vybraných médií se ukládají v tomto zařízení.</string>
+    <string name="about_source_title">Open source</string>
+    <string name="about_source_detail">Navždy zdarma, pod licencí GPL-3.0.</string>
+    <string name="support_title">Podpořte LockGo</string>
+    <string name="support_detail">LockGo je open source a vždy bude zdarma. Pokud vám pomáhá, můžete mě dobrovolně podpořit.</string>
+    <string name="support_action">Podpořit na Ko-fi</string>
+    <string name="require_popups">Na Xiaomi povolte vyskakovací okna při běhu na pozadí.</string>
+    <string name="permission_popups">Xiaomi: okna na pozadí</string>
+    <string name="permission_popups_headline">Aby se zámek vůbec ukázal</string>
+    <string name="permission_popups_why">Bez tohoto povolení Xiaomi ověřovací obrazovku LockGo potichu zablokuje a zamčená aplikace se otevře normálně.</string>
+    <string name="permission_popups_does">Dovolí LockGo zobrazit ověření přes zamčenou aplikaci.</string>
+    <string name="permission_popups_never">LockGo ho používá jen pro ověřovací obrazovku během půjčení.</string>
+    <string name="permission_popups_how">Otevřete Další oprávnění a zapněte „Zobrazovat vyskakovací okna při běhu na pozadí“.</string>
+    <string name="permission_popups_tip">Nastavte také u LockGo Spořič baterie na „Bez omezení“.</string>
+    <string name="permission_unverified">Nejde ověřit automaticky. Klepněte a zkontrolujte, že je zapnuto.</string>
+    <string name="xiaomi_autostart">Xiaomi: automatické spuštění a baterie</string>
+    <string name="xiaomi_autostart_detail">Zapněte LockGo automatické spuštění a spořič baterie nastavte na „Bez omezení“.</string>
 </resources>

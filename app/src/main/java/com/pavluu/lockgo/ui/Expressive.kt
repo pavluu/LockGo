@@ -6,18 +6,15 @@
 
 package com.pavluu.lockgo.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,7 +33,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
@@ -73,11 +69,10 @@ internal fun Symbol(id: Int, description: String? = null, modifier: Modifier = M
 @Composable
 internal fun ActionButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, tonal: Boolean = false,
-    enabled: Boolean = true,
+    enabled: Boolean = true, height: Dp = ButtonDefaults.MediumContainerHeight,
 ) {
     val haptics = rememberHaptics()
     val click = { haptics.press(); onClick() }
-    val height = ButtonDefaults.MediumContainerHeight
     val shapes = ButtonDefaults.shapesFor(height)
     val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = icon != null)
     val sized = modifier.fillMaxWidth().heightIn(min = height)
@@ -86,7 +81,7 @@ internal fun ActionButton(
             Icon(painterResource(icon), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
             Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
         }
-        Text(text, style = ButtonDefaults.textStyleFor(height))
+        Text(text, style = ButtonDefaults.textStyleFor(height), textAlign = TextAlign.Center)
     }
     if (tonal) FilledTonalButton(onClick = click, shapes = shapes, modifier = sized, enabled = enabled, contentPadding = padding, content = content)
     else Button(onClick = click, shapes = shapes, modifier = sized, enabled = enabled, contentPadding = padding, content = content)
@@ -111,15 +106,16 @@ internal fun SymbolButton(icon: Int, description: String, onClick: () -> Unit, m
 @Composable
 internal fun <T> ConnectedChoice(
     options: List<T>, selected: T, label: @Composable (T) -> String, select: (T) -> Unit, modifier: Modifier = Modifier,
+    height: Dp = ButtonDefaults.MinHeight, icon: ((T) -> Int)? = null,
 ) {
     val haptics = rememberHaptics()
     val toggleColors = toggleButtonColors()
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { index, option ->
             ToggleButton(
                 checked = option == selected,
                 onCheckedChange = { if (option != selected) haptics.tick(); select(option) },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = height).semantics { role = Role.RadioButton },
                 colors = toggleColors,
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -127,7 +123,13 @@ internal fun <T> ConnectedChoice(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-            ) { Text(label(option), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+            ) {
+                if (icon != null) {
+                    Icon(painterResource(icon(option)), null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                }
+                Text(label(option), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
         }
     }
 }
@@ -150,36 +152,6 @@ private class MorphShape(private val morph: Morph, private val progress: Float) 
         path.translate(size.center - path.getBounds().center)
         return Outline.Generic(path)
     }
-}
-
-@Composable
-internal fun MorphButton(
-    polygon: RoundedPolygon, size: Dp, container: Color, content: Color, description: String, onClick: () -> Unit,
-    modifier: Modifier = Modifier, body: @Composable BoxScope.() -> Unit,
-) {
-    var from by remember { mutableStateOf(polygon) }
-    var to by remember { mutableStateOf(polygon) }
-    val progress = remember { Animatable(1f) }
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(polygon) {
-        if (polygon != to) {
-            progress.snapTo(0f)
-            from = to
-            to = polygon
-        }
-        progress.animateTo(1f, spatial)
-    }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.92f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
-    val color by animateColorAsState(container, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "button color")
-    val morph = remember(from, to) { Morph(from, to) }
-    Surface(
-        onClick = onClick, shape = MorphShape(morph, progress.value), color = color, contentColor = content,
-        interactionSource = interaction,
-        modifier = modifier.size(size).graphicsLayer { scaleX = press; scaleY = press }
-            .semantics { contentDescription = description },
-    ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = body) }
 }
 
 @Composable
@@ -250,15 +222,36 @@ internal fun SegmentedGroup(modifier: Modifier = Modifier, content: @Composable 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), content = content)
 }
 
+internal enum class BadgeTone { Neutral, Done, Warning }
+
+@Composable
+internal fun IconBadge(icon: Int, tone: BadgeTone = BadgeTone.Neutral) {
+    val colors = MaterialTheme.colorScheme
+    val container = when (tone) {
+        BadgeTone.Neutral -> colors.secondaryContainer
+        BadgeTone.Done -> colors.primary
+        BadgeTone.Warning -> colors.tertiary
+    }
+    val content = when (tone) {
+        BadgeTone.Neutral -> colors.onSecondaryContainer
+        BadgeTone.Done -> colors.onPrimary
+        BadgeTone.Warning -> colors.onTertiary
+    }
+    Surface(Modifier.size(40.dp), shape = CircleShape, color = container, contentColor = content) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Symbol(icon) }
+    }
+}
+
 @Composable
 internal fun InfoItem(
     index: Int, count: Int, icon: Int, title: String, detail: String? = null,
     onClick: (() -> Unit)? = null, colors: ListItemColors = ListItemDefaults.segmentedColors(),
+    tone: BadgeTone = BadgeTone.Neutral,
     trailing: (@Composable () -> Unit)? = if (onClick == null) null else ({ Symbol(R.drawable.symbol_chevron_right) }),
 ) {
     val haptics = rememberHaptics()
     val shapes = ListItemDefaults.segmentedShapes(index, count)
-    val leading: @Composable () -> Unit = { Symbol(icon) }
+    val leading: @Composable () -> Unit = { IconBadge(icon, tone) }
     val supporting: (@Composable () -> Unit)? = detail?.let { { Text(it) } }
     if (onClick != null) SegmentedListItem(onClick = { haptics.press(); onClick() }, shapes = shapes, colors = colors,
         leadingContent = leading, supportingContent = supporting, trailingContent = trailing) { Text(title) }
@@ -275,7 +268,7 @@ internal fun SwitchItem(
     SegmentedListItem(
         checked = on, onCheckedChange = { haptics.toggle(it); change(it) }, shapes = ListItemDefaults.segmentedShapes(index, count),
         enabled = enabled, colors = ListItemDefaults.segmentedColors(),
-        leadingContent = icon?.let { { Symbol(it) } },
+        leadingContent = icon?.let { { IconBadge(it) } },
         supportingContent = detail?.let { { Text(it) } },
         trailingContent = { LockSwitch(on, enabled) },
     ) { Text(title) }
